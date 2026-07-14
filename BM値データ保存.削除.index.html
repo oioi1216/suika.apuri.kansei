@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スイカ打音BM学習・判別アプリ</title>
+  <style>
+    :root{
+      --green:#18794e;
+      --green-dark:#0f5f3b;
+      --red:#c62828;
+      --blue:#1565c0;
+      --bg:#f3f7f5;
+      --card:#ffffff;
+      --text:#1f2933;
+      --muted:#64748b;
+      --line:#d7e0dc;
+      --amber:#b45309;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family:"Yu Gothic","YuGothic","Meiryo",system-ui,sans-serif;
+    }
+    header{
+      padding:24px 16px;
+      text-align:center;
+      color:#fff;
+      background:linear-gradient(135deg,var(--green),var(--green-dark));
+    }
+    header h1{margin:0 0 6px;font-size:clamp(24px,4vw,36px)}
+    header p{margin:0;opacity:.92}
+    main{width:min(1100px,94%);margin:24px auto 42px}
+    .card{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:16px;
+      padding:20px;
+      margin-bottom:18px;
+      box-shadow:0 8px 24px rgba(15,95,59,.08);
+    }
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .controls{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:end}
+    .control{display:flex;flex-direction:column;gap:5px;min-width:150px}
+    label{font-size:13px;color:var(--muted)}
+    input,select,button{
+      min-height:46px;
+      padding:10px 14px;
+      font:inherit;
+      border-radius:10px;
+    }
+    input,select{border:1px solid var(--line);background:#fff}
+    button{
+      border:0;
+      color:#fff;
+      font-size:17px;
+      font-weight:700;
+      cursor:pointer;
+      background:var(--green);
+      min-width:180px;
+    }
+    button:hover{background:var(--green-dark)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .btn-normal{background:#2563eb}
+    .btn-normal:hover{background:#1d4ed8}
+    .btn-hollow{background:#dc2626}
+    .btn-hollow:hover{background:#b91c1c}
+    .btn-gray{background:#59636e}
+    .btn-amber{background:#b45309}
+    table button{min-height:34px;font-size:14px}
+    .status{
+      margin-top:14px;
+      padding:12px;
+      text-align:center;
+      font-size:17px;
+      font-weight:700;
+      background:#eef8f3;
+      border-radius:10px;
+    }
+    .count{
+      padding:18px;
+      text-align:center;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fafcfb;
+    }
+    .count .label{color:var(--muted);font-size:14px}
+    .count .value{margin-top:6px;font-size:38px;font-weight:800}
+    .result{
+      padding:20px;
+      text-align:center;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fafcfb;
+    }
+    #probability{font-size:clamp(54px,9vw,86px);font-weight:800;color:var(--red)}
+    #judge{font-size:clamp(30px,5vw,48px);font-weight:800;margin-top:10px}
+    #neighborInfo{margin-top:10px;color:var(--muted);line-height:1.6}
+    canvas{
+      display:block;
+      width:100%;
+      height:320px;
+      border:1px solid var(--line);
+      border-radius:10px;
+      background:#fff;
+    }
+    table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    th,td{padding:10px;text-align:center;border-bottom:1px solid var(--line)}
+    th{background:var(--green);color:#fff}
+    .hint{color:var(--muted);font-size:14px;line-height:1.65}
+    .warning{
+      color:#7c2d12;
+      background:#fff7ed;
+      border:1px solid #fdba74;
+      border-radius:10px;
+      padding:12px;
+      line-height:1.65;
+    }
+    .progress-wrap{height:14px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:12px}
+    #progressBar{height:100%;width:0;background:var(--green);transition:width .2s}
+    @media(max-width:760px){
+      .grid2,.grid3{grid-template-columns:1fr}
+      button,.control{width:100%}
+      canvas{height:250px}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>🍉 スイカ打音BM学習・判別アプリ</h1>
+  <p>3回打音平均・BM特徴量・k近傍法（k-NN）</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>① 学習データを登録</h2>
+    <div class="controls">
+      <div class="control">
+        <label for="sampleId">個体・測定点ID</label>
+        <input id="sampleId" type="text" placeholder="例：N01-1 / H03-2">
+      </div>
+      <button id="registerNormal" class="btn-normal">正常果として3回登録</button>
+      <button id="registerHollow" class="btn-hollow">空洞果として3回登録</button>
+    </div>
+    <div id="status" class="status">待機中</div>
+    <div class="progress-wrap"><div id="progressBar"></div></div>
+    <p class="hint">
+      登録ボタンを押すと、画面の案内に従って同じ位置を3回叩きます。打音を検出できない場合は、その回だけ最大3回まで自動で再試行します。
+      3回分の振幅スペクトルを平均し、最大値正規化後に19個のBM値
+      （0–100、50–150、…、900–1000 Hz）を算出して保存します。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>② 学習状況</h2>
+    <div class="grid3">
+      <div class="count">
+        <div class="label">正常果データ</div>
+        <div id="normalCount" class="value">0</div>
+      </div>
+      <div class="count">
+        <div class="label">空洞果データ</div>
+        <div id="hollowCount" class="value">0</div>
+      </div>
+      <div class="count">
+        <div class="label">合計</div>
+        <div id="totalCount" class="value">0</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>③ 3回叩いて判定</h2>
+    <div class="controls">
+      <button id="classifyButton">3回叩いて判定</button>
+      <button id="stopButton" class="btn-gray" disabled>停止</button>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div class="result">
+        <div class="hint">空洞果の可能性</div>
+        <div id="probability">--%</div>
+      </div>
+      <div class="result">
+        <div class="hint">判定</div>
+        <div id="judge">未判定</div>
+        <div id="neighborInfo">学習データを登録してください</div>
+        <div id="diagnosticInfo" class="hint" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>平均FFTスペクトル（0–1000 Hz）</h2>
+    <canvas id="fftCanvas" width="1000" height="340"></canvas>
+    <p class="hint">
+      3回の打音スペクトルを平均し、最大値を1として表示します。
+      判定には、0–1000 Hzの範囲を50 Hz刻み・100 Hz幅で積分したBM値のみを使用します。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>直近のBM値</h2>
+    <table>
+      <thead>
+        <tr><th>項目</th><th>値</th></tr>
+      </thead>
+      <tbody id="featureTable">
+        <tr><td colspan="2">未測定</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>学習データ管理</h2>
+    <div class="controls">
+      <button id="undoLastTrainingButton" class="btn-gray">最後の登録を取り消す</button>
+    </div>
+    <p class="hint">
+      誤って登録した場合は、直前の学習データを取り消せます。
+      一覧の「表示」を押すと、その測定の平均スペクトルを再表示します。
+    </p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th><th>個体・測定点ID</th><th>ラベル</th>
+            <th>登録日時</th><th>表示</th><th>削除</th>
+          </tr>
+        </thead>
+        <tbody id="trainingList">
+          <tr><td colspan="6">学習データなし</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>判定データ管理</h2>
+    <p class="hint">
+      判定用として保存された測定結果です。「表示」を押すと平均スペクトルを再表示できます。
+    </p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>No.</th><th>個体・測定点ID</th><th>判定</th>
+            <th>空洞果確率</th><th>測定日時</th><th>表示</th><th>削除</th>
+          </tr>
+        </thead>
+        <tbody id="predictionList">
+          <tr><td colspan="7">判定データなし</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>測定データの保存</h2>
+    <div class="controls">
+      <button id="exportSpectrumButton" class="btn-amber">平均スペクトルをCSV保存</button>
+      <button id="exportMeasurementButton" class="btn-amber">測定一覧・BM値をCSV保存</button>
+      <button id="clearMeasurementButton" class="btn-gray">判定用データを削除</button>
+    </div>
+    <p class="hint">
+      学習用・判定用の各測定について、3回平均後の0～1000 Hzスペクトルを保存します。
+      CSVはExcelで開くことができます。平均スペクトルCSVでは、1列が1測定データです。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>学習データ管理</h2>
+    <div class="controls">
+      <button id="exportButton" class="btn-amber">学習データを書き出す</button>
+      <button id="importButton" class="btn-amber">学習データを読み込む</button>
+      <button id="clearButton" class="btn-gray">学習データを全削除</button>
+      <input id="importFile" type="file" accept=".json" hidden>
+    </div>
+    <p class="hint">
+      BM学習データと平均スペクトルはこのブラウザのlocalStorageに保存されます。
+      ブラウザのデータ削除で消える可能性があるため、定期的にJSONおよびCSVを書き出してください。
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="warning">
+      本アプリは研究用試作です。学習データの登録と判定には、同じマイク、同じ距離、同じ打撃方法を使用してください。
+      最低でも正常果・空洞果それぞれ10データ以上を登録してから判定してください。特徴量にはBM値のみを使用します。
+      BM値は0–1000 Hz内で最大値正規化した後、50 Hz刻み・100 Hz幅で算出します。
+      学習用・判定用の3回平均スペクトルも保存され、CSVとしてExcelへ出力できます。同一個体の複数測定点を登録する場合、精度評価では個体単位で学習用と評価用を分ける必要があります。
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+// ============================================================
+// 設定
+// ============================================================
+const FFT_SIZE = 8192;
+const CAPTURE_MS = 4000;
+const PROCESSOR_SIZE = 2048;
+const MIN_PEAK = 0.006;
+const ONSET_RATIO = 0.18;
+const ONSET_ABS_MIN = 0.0025;
+const OFFSET_MS = 10;
+const MAX_HZ = 1000;
+const BM_STEP_HZ = 50;
+const BM_WIDTH_HZ = 100;
+const K_NEIGHBORS = 5;
+const STORAGE_KEY = "watermelon_knn_bm_training_v2";
+const MEASUREMENT_STORAGE_KEY = "watermelon_knn_bm_measurements_v1";
+const FEATURE_VERSION = 2;
+const MAX_TAP_RETRIES = 3;
+
+// ============================================================
+// DOM
+// ============================================================
+const sampleIdEl = document.getElementById("sampleId");
+const registerNormalBtn = document.getElementById("registerNormal");
+const registerHollowBtn = document.getElementById("registerHollow");
+const classifyBtn = document.getElementById("classifyButton");
+const stopBtn = document.getElementById("stopButton");
+const statusEl = document.getElementById("status");
+const progressBar = document.getElementById("progressBar");
+const normalCountEl = document.getElementById("normalCount");
+const hollowCountEl = document.getElementById("hollowCount");
+const totalCountEl = document.getElementById("totalCount");
+const probabilityEl = document.getElementById("probability");
+const judgeEl = document.getElementById("judge");
+const neighborInfoEl = document.getElementById("neighborInfo");
+const diagnosticInfoEl = document.getElementById("diagnosticInfo");
+const featureTable = document.getElementById("featureTable");
+const canvas = document.getElementById("fftCanvas");
+const ctx = canvas.getContext("2d");
+const undoLastTrainingBtn = document.getElementById("undoLastTrainingButton");
+const trainingListEl = document.getElementById("trainingList");
+const predictionListEl = document.getElementById("predictionList");
+const exportSpectrumBtn = document.getElementById("exportSpectrumButton");
+const exportMeasurementBtn = document.getElementById("exportMeasurementButton");
+const clearMeasurementBtn = document.getElementById("clearMeasurementButton");
+const exportBtn = document.getElementById("exportButton");
+const importBtn = document.getElementById("importButton");
+const clearBtn = document.getElementById("clearButton");
+const importFile = document.getElementById("importFile");
+
+// ============================================================
+// 状態
+// ============================================================
+let audioContext = null;
+let sourceNode = null;
+let processorNode = null;
+let silentGainNode = null;
+let mediaStream = null;
+let capturedChunks = [];
+let capturing = false;
+let trainingData = loadTrainingData();
+let measurementData = loadMeasurementData();
+
+// ============================================================
+// 保存
+// ============================================================
+function isValidTrainingItem(item){
+  return Boolean(
+    item &&
+    ["Normal","Hollow"].includes(item.label) &&
+    Array.isArray(item.vector) &&
+    item.vector.length === 19 &&
+    item.vector.every(Number.isFinite)
+  );
+}
+
+function loadTrainingData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return [];
+    const parsed = JSON.parse(raw);
+    const data = Array.isArray(parsed) ? parsed : parsed.data;
+    if(!Array.isArray(data)) return [];
+
+    const valid = data.filter(isValidTrainingItem);
+    if(valid.length !== data.length){
+      console.warn(`${data.length-valid.length}件の不正な学習データを除外しました。`);
+    }
+    return valid;
+  }catch(e){
+    console.error(e);
+    return [];
+  }
+}
+
+function saveTrainingData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(trainingData));
+  updateCounts();
+updateDataLists();
+}
+
+function loadMeasurementData(){
+  try{
+    const raw = localStorage.getItem(MEASUREMENT_STORAGE_KEY);
+    if(!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
+  }catch(error){
+    console.error(error);
+    return [];
+  }
+}
+
+function saveMeasurementData(){
+  localStorage.setItem(
+    MEASUREMENT_STORAGE_KEY,
+    JSON.stringify(measurementData)
+  );
+  updateDataLists();
+}
+
+function makeSpectrumRecord(spectrum, meta){
+  const frequencies = [];
+  const normalized = [];
+
+  for(let i=0;i<spectrum.frequencies.length;i++){
+    const frequency = spectrum.frequencies[i];
+    if(frequency > MAX_HZ) break;
+    frequencies.push(Number(frequency.toFixed(6)));
+    normalized.push(Number(spectrum.normalized[i].toFixed(8)));
+  }
+
+  return {
+    measurementId: meta.measurementId,
+    sampleId: meta.sampleId || "",
+    purpose: meta.purpose,
+    label: meta.label || "",
+    predictedLabel: meta.predictedLabel || "",
+    hollowProbability:
+      Number.isFinite(meta.hollowProbability)
+        ? meta.hollowProbability
+        : null,
+    createdAt: new Date().toISOString(),
+    frequencies,
+    normalizedSpectrum: normalized,
+    bmMap: meta.bmMap || {}
+  };
+}
+
+function addMeasurementRecord(record){
+  measurementData.push(record);
+  saveMeasurementData();
+}
+
+
+function updateCounts(){
+  const normal = trainingData.filter(d => d.label === "Normal").length;
+  const hollow = trainingData.filter(d => d.label === "Hollow").length;
+  normalCountEl.textContent = normal;
+  hollowCountEl.textContent = hollow;
+  totalCountEl.textContent = trainingData.length;
+  updateDataLists();
+}
+updateCounts();
+
+// ============================================================
+// 学習・判定データ一覧
+// ============================================================
+function formatDateTime(value){
+  try{
+    return new Date(value).toLocaleString("ja-JP");
+  }catch(_){
+    return value || "";
+  }
+}
+
+function updateDataLists(){
+  if(trainingListEl){
+    trainingListEl.innerHTML = trainingData.length
+      ? trainingData.map((item,index)=>`
+          <tr>
+            <td>${index+1}</td>
+            <td>${item.id || ""}</td>
+            <td>${item.label==="Normal" ? "正常果" : "空洞果"}</td>
+            <td>${formatDateTime(item.createdAt)}</td>
+            <td><button class="btn-amber" style="min-width:auto;padding:6px 10px"
+              onclick="showTrainingSpectrum(${index})">表示</button></td>
+            <td><button class="btn-gray" style="min-width:auto;padding:6px 10px"
+              onclick="deleteTrainingItem(${index})">削除</button></td>
+          </tr>`).join("")
+      : `<tr><td colspan="6">学習データなし</td></tr>`;
+  }
+
+  const predictions = measurementData.filter(item=>item.purpose==="Prediction");
+
+  if(predictionListEl){
+    predictionListEl.innerHTML = predictions.length
+      ? predictions.map((item,index)=>`
+          <tr>
+            <td>${index+1}</td>
+            <td>${item.sampleId || ""}</td>
+            <td>${item.predictedLabel || ""}</td>
+            <td>${item.hollowProbability==null ? "" :
+              (item.hollowProbability*100).toFixed(1)+"%"}</td>
+            <td>${formatDateTime(item.createdAt)}</td>
+            <td><button class="btn-amber" style="min-width:auto;padding:6px 10px"
+              onclick="showPredictionSpectrum('${item.measurementId}')">表示</button></td>
+            <td><button class="btn-gray" style="min-width:auto;padding:6px 10px"
+              onclick="deletePredictionItem('${item.measurementId}')">削除</button></td>
+          </tr>`).join("")
+      : `<tr><td colspan="7">判定データなし</td></tr>`;
+  }
+}
+
+function spectrumFromStored(frequencies,normalized){
+  return {
+    frequencies:Float64Array.from(frequencies || []),
+    normalized:Float64Array.from(normalized || [])
+  };
+}
+
+function showTrainingSpectrum(index){
+  const item = trainingData[index];
+  if(!item?.spectrum){
+    statusEl.textContent = "この学習データにはスペクトルが保存されていません。";
+    return;
+  }
+
+  drawSpectrum(spectrumFromStored(
+    item.spectrum.frequencies,
+    item.spectrum.normalized
+  ));
+  showFeatureSummary(item.summary || {bmMap:{}});
+  statusEl.textContent =
+    `学習データを表示中：${item.id}（${item.label==="Normal"?"正常果":"空洞果"}）`;
+}
+
+function showPredictionSpectrum(measurementId){
+  const item = measurementData.find(data=>data.measurementId===measurementId);
+  if(!item){
+    statusEl.textContent = "判定データが見つかりません。";
+    return;
+  }
+
+  drawSpectrum(spectrumFromStored(
+    item.frequencies,
+    item.normalizedSpectrum
+  ));
+  showFeatureSummary({bmMap:item.bmMap || {}});
+
+  probabilityEl.textContent = item.hollowProbability==null
+    ? "--%"
+    : `${(item.hollowProbability*100).toFixed(1)}%`;
+  judgeEl.textContent = item.predictedLabel || "未判定";
+  judgeEl.style.color =
+    item.predictedLabel==="空洞果" ? "var(--red)" : "var(--green)";
+  statusEl.textContent =
+    `判定データを表示中：${item.sampleId || item.measurementId}`;
+}
+
+function deleteTrainingItem(index){
+  const item = trainingData[index];
+  if(!item) return;
+
+  const label = item.label==="Normal" ? "正常果" : "空洞果";
+  if(!confirm(`${item.id || "このデータ"}（${label}）を削除しますか？`)) return;
+
+  const measurementId = item.measurementId;
+  trainingData.splice(index,1);
+
+  if(measurementId){
+    measurementData = measurementData.filter(
+      data=>data.measurementId!==measurementId
+    );
+    saveMeasurementData();
+  }
+
+  saveTrainingData();
+  statusEl.textContent = "選択した学習データを削除しました。";
+}
+
+function deletePredictionItem(measurementId){
+  const item = measurementData.find(data=>data.measurementId===measurementId);
+  if(!item) return;
+  if(!confirm("この判定データを削除しますか？")) return;
+
+  measurementData = measurementData.filter(
+    data=>data.measurementId!==measurementId
+  );
+  saveMeasurementData();
+  statusEl.textContent = "選択した判定データを削除しました。";
+}
+
+function undoLastTraining(){
+  if(trainingData.length===0){
+    statusEl.textContent = "取り消せる学習データがありません。";
+    return;
+  }
+
+  const item = trainingData[trainingData.length-1];
+  const label = item.label==="Normal" ? "正常果" : "空洞果";
+  if(!confirm(`最後に登録した ${item.id || ""}（${label}）を削除しますか？`)) return;
+
+  const measurementId = item.measurementId;
+  trainingData.pop();
+
+  if(measurementId){
+    measurementData = measurementData.filter(
+      data=>data.measurementId!==measurementId
+    );
+    saveMeasurementData();
+  }
+
+  saveTrainingData();
+  statusEl.textContent = "最後に登録した学習データを取り消しました。";
+}
+
+// ============================================================
+// 音声初期化
+// ============================================================
+async function initializeAudio(){
+  if(audioContext && processorNode && mediaStream){
+    if(audioContext.state === "suspended") await audioContext.resume();
+    return;
+  }
+
+  if(!navigator.mediaDevices?.getUserMedia){
+    throw new Error("このブラウザではマイク入力を利用できません。");
+  }
+
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio:{
+      echoCancellation:false,
+      noiseSuppression:false,
+      autoGainControl:false,
+      channelCount:1
+    }
+  });
+
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  sourceNode = audioContext.createMediaStreamSource(mediaStream);
+  processorNode = audioContext.createScriptProcessor(PROCESSOR_SIZE,1,1);
+  silentGainNode = audioContext.createGain();
+  silentGainNode.gain.value = 0;
+
+  sourceNode.connect(processorNode);
+  processorNode.connect(silentGainNode);
+  silentGainNode.connect(audioContext.destination);
+
+  processorNode.onaudioprocess = event => {
+    if(!capturing) return;
+    capturedChunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+  };
+}
+
+function closeAudio(){
+  capturing = false;
+  processorNode && (processorNode.onaudioprocess = null);
+  try{processorNode?.disconnect()}catch(_){}
+  try{sourceNode?.disconnect()}catch(_){}
+  try{silentGainNode?.disconnect()}catch(_){}
+  mediaStream?.getTracks().forEach(t => t.stop());
+  if(audioContext) audioContext.close().catch(()=>{});
+
+  audioContext = null;
+  processorNode = null;
+  sourceNode = null;
+  silentGainNode = null;
+  mediaStream = null;
+  setBusy(false);
+  statusEl.textContent = "停止しました";
+}
+
+// ============================================================
+// 収録・打撃抽出
+// ============================================================
+function concatenateChunks(chunks){
+  const total = chunks.reduce((s,c)=>s+c.length,0);
+  const out = new Float32Array(total);
+  let offset = 0;
+  for(const chunk of chunks){
+    out.set(chunk,offset);
+    offset += chunk.length;
+  }
+  return out;
+}
+
+function extractImpactFrame(samples,sampleRate){
+  if(samples.length < FFT_SIZE) throw new Error("収録データが短すぎます。");
+
+  const noiseLength = Math.min(samples.length,Math.round(sampleRate*0.35));
+  let noiseSq = 0;
+  for(let i=0;i<noiseLength;i++) noiseSq += samples[i]*samples[i];
+  const noiseRms = Math.sqrt(noiseSq/Math.max(1,noiseLength));
+
+  let peakValue = 0;
+  let peakIndex = 0;
+  for(let i=0;i<samples.length;i++){
+    const v = Math.abs(samples[i]);
+    if(v > peakValue){
+      peakValue = v;
+      peakIndex = i;
+    }
+  }
+
+  const requiredPeak = Math.max(MIN_PEAK,noiseRms*6);
+  if(peakValue < requiredPeak){
+    throw new Error(
+      `打音を検出できませんでした（最大振幅 ${peakValue.toFixed(4)}、必要値 ${requiredPeak.toFixed(4)}）。`
+    );
+  }
+
+  const threshold = Math.max(
+    ONSET_ABS_MIN,
+    noiseRms*4,
+    peakValue*ONSET_RATIO
+  );
+
+  let onset = peakIndex;
+  const searchStart = Math.max(1,peakIndex-Math.round(sampleRate*0.12));
+
+  for(let i=peakIndex;i>=searchStart;i--){
+    if(Math.abs(samples[i-1]) < threshold && Math.abs(samples[i]) >= threshold){
+      onset = i;
+    }
+  }
+
+  const offsetSamples = Math.round(sampleRate*OFFSET_MS/1000);
+  let start = onset + offsetSamples;
+  start = Math.max(0,Math.min(start,samples.length-FFT_SIZE));
+
+  return {
+    frame:samples.slice(start,start+FFT_SIZE),
+    peakValue,
+    noiseRms,
+    requiredPeak
+  };
+}
+
+async function captureTap(tapNo,total,attempt){
+  capturedChunks = [];
+  capturing = true;
+  const started = performance.now();
+
+  await new Promise(resolve=>{
+    const update = ()=>{
+      if(!capturing) return resolve();
+
+      const elapsed = performance.now()-started;
+      const remain = Math.max(0,(CAPTURE_MS-elapsed)/1000);
+      const retryText = attempt>1 ? `（再試行 ${attempt}/${MAX_TAP_RETRIES}）` : "";
+      statusEl.textContent =
+        `${tapNo}/${total}回目${retryText}：4秒以内に1回叩いてください（残り ${remain.toFixed(1)} 秒）`;
+      progressBar.style.width = `${((tapNo-1)+(elapsed/CAPTURE_MS))/total*100}%`;
+
+      if(elapsed >= CAPTURE_MS) resolve();
+      else setTimeout(update,50);
+    };
+    update();
+  });
+
+  if(!capturing) return null;
+  capturing = false;
+
+  const samples = concatenateChunks(capturedChunks);
+  const impact = extractImpactFrame(samples,audioContext.sampleRate);
+  const spectrum = computeSpectrum(impact.frame,audioContext.sampleRate);
+  return {spectrum,impact};
+}
+
+async function captureThreeTaps(){
+  await initializeAudio();
+  const spectra = [];
+  const diagnostics = [];
+
+  for(let i=1;i<=3;i++){
+    if(i>1){
+      statusEl.textContent = `${i-1}回目を取得しました。次の打音を準備してください。`;
+      await new Promise(r=>setTimeout(r,800));
+    }
+
+    let captured = null;
+    let lastError = null;
+
+    for(let attempt=1;attempt<=MAX_TAP_RETRIES;attempt++){
+      try{
+        captured = await captureTap(i,3,attempt);
+        if(!captured) throw new Error("測定が停止されました。");
+        break;
+      }catch(error){
+        lastError = error;
+        statusEl.textContent = `${i}回目の取得失敗：${error.message}`;
+        if(attempt < MAX_TAP_RETRIES){
+          await new Promise(r=>setTimeout(r,900));
+        }
+      }
+    }
+
+    if(!captured){
+      throw new Error(`${i}回目の打音を取得できませんでした。${lastError?.message || ""}`);
+    }
+
+    spectra.push(captured.spectrum);
+    diagnostics.push(captured.impact);
+  }
+
+  progressBar.style.width = "100%";
+  const averaged = averageSpectra(spectra);
+  averaged.diagnostics = diagnostics;
+  return averaged;
+}
+
+// ============================================================
+// FFT
+// ============================================================
+function computeSpectrum(timeData,sampleRate){
+  const real = new Float64Array(FFT_SIZE);
+  const imag = new Float64Array(FFT_SIZE);
+
+  let mean = 0;
+  for(let i=0;i<FFT_SIZE;i++) mean += timeData[i];
+  mean /= FFT_SIZE;
+
+  for(let i=0;i<FFT_SIZE;i++){
+    const hanning = 0.5 - 0.5*Math.cos(2*Math.PI*i/(FFT_SIZE-1));
+    real[i] = (timeData[i]-mean)*hanning;
+  }
+
+  fftInPlace(real,imag);
+
+  const half = FFT_SIZE/2;
+  const frequencies = new Float64Array(half);
+  const amplitudes = new Float64Array(half);
+  const deltaF = sampleRate/FFT_SIZE;
+
+  for(let i=0;i<half;i++){
+    frequencies[i] = i*deltaF;
+    amplitudes[i] = (2/FFT_SIZE)*Math.hypot(real[i],imag[i]);
+  }
+
+  return {frequencies,amplitudes,deltaF};
+}
+
+function fftInPlace(real,imag){
+  const n = real.length;
+
+  for(let i=1,j=0;i<n;i++){
+    let bit = n>>1;
+    for(;j&bit;bit>>=1) j ^= bit;
+    j ^= bit;
+    if(i<j){
+      [real[i],real[j]] = [real[j],real[i]];
+      [imag[i],imag[j]] = [imag[j],imag[i]];
+    }
+  }
+
+  for(let len=2;len<=n;len<<=1){
+    const angle = -2*Math.PI/len;
+    const baseCos = Math.cos(angle);
+    const baseSin = Math.sin(angle);
+
+    for(let i=0;i<n;i+=len){
+      let wCos = 1;
+      let wSin = 0;
+
+      for(let j=0;j<len/2;j++){
+        const uR = real[i+j];
+        const uI = imag[i+j];
+        const index = i+j+len/2;
+
+        const vR = real[index]*wCos - imag[index]*wSin;
+        const vI = real[index]*wSin + imag[index]*wCos;
+
+        real[i+j] = uR+vR;
+        imag[i+j] = uI+vI;
+        real[index] = uR-vR;
+        imag[index] = uI-vI;
+
+        const nextCos = wCos*baseCos - wSin*baseSin;
+        const nextSin = wCos*baseSin + wSin*baseCos;
+        wCos = nextCos;
+        wSin = nextSin;
+      }
+    }
+  }
+}
+
+function averageSpectra(spectra){
+  const frequencies = spectra[0].frequencies;
+  const amplitudes = new Float64Array(spectra[0].amplitudes.length);
+
+  for(const spectrum of spectra){
+    for(let i=0;i<amplitudes.length;i++) amplitudes[i] += spectrum.amplitudes[i];
+  }
+  for(let i=0;i<amplitudes.length;i++) amplitudes[i] /= spectra.length;
+
+  let maxAmp = 0;
+  for(let i=0;i<amplitudes.length;i++){
+    if(frequencies[i] <= MAX_HZ && amplitudes[i] > maxAmp) maxAmp = amplitudes[i];
+  }
+  if(maxAmp <= 0) maxAmp = 1;
+
+  const normalized = new Float64Array(amplitudes.length);
+  for(let i=0;i<amplitudes.length;i++) normalized[i] = amplitudes[i]/maxAmp;
+
+  return {frequencies,amplitudes,normalized};
+}
+
+// ============================================================
+// 特徴量
+// ============================================================
+function extractFeatures(spectrum){
+  const {frequencies,amplitudes} = spectrum;
+
+  // Rと同じ考え方：
+  // 0–1000 Hz内の最大振幅で正規化し、
+  // 50 Hz刻み・100 Hz幅で帯域和×Δfを計算する。
+  let maxAmp = 0;
+  for(let i=0;i<frequencies.length;i++){
+    if(frequencies[i] > MAX_HZ) break;
+    if(amplitudes[i] > maxAmp) maxAmp = amplitudes[i];
+  }
+  if(maxAmp <= 0) maxAmp = 1;
+
+  const deltaF = frequencies[1]-frequencies[0];
+  const values = [];
+  const bmMap = {};
+
+  for(let low=0;low<=900;low+=BM_STEP_HZ){
+    const high = low + BM_WIDTH_HZ;
+    let sum = 0;
+
+    for(let i=0;i<frequencies.length;i++){
+      const f = frequencies[i];
+      if(f >= low && f <= high){
+        sum += amplitudes[i]/maxAmp;
+      }
+      if(f > high) break;
+    }
+
+    const value = sum*deltaF;
+    const key = `BM_${low}_${high}`;
+    values.push(value);
+    bmMap[key] = value;
+  }
+
+  return {
+    vector:values,
+    summary:{bmMap}
+  };
+}
+
+// ============================================================
+// k-NN
+// ============================================================
+function computeScaling(data){
+  const dim = data[0].vector.length;
+  const mean = new Array(dim).fill(0);
+  const sd = new Array(dim).fill(0);
+
+  for(const item of data){
+    for(let j=0;j<dim;j++) mean[j] += item.vector[j];
+  }
+  for(let j=0;j<dim;j++) mean[j] /= data.length;
+
+  for(const item of data){
+    for(let j=0;j<dim;j++){
+      const d = item.vector[j]-mean[j];
+      sd[j] += d*d;
+    }
+  }
+  for(let j=0;j<dim;j++){
+    sd[j] = Math.sqrt(sd[j]/Math.max(1,data.length-1));
+    if(sd[j] < 1e-8) sd[j] = 1;
+  }
+  return {mean,sd};
+}
+
+function distanceStandardized(a,b,scaling){
+  let sum = 0;
+  for(let j=0;j<a.length;j++){
+    const d = (a[j]-b[j])/scaling.sd[j];
+    sum += d*d;
+  }
+  return Math.sqrt(sum);
+}
+
+function classifyKNN(vector){
+  const compatible = trainingData.filter(item =>
+    isValidTrainingItem(item) &&
+    item.vector.length === vector.length
+  );
+
+  if(compatible.length < 2){
+    throw new Error(
+      `判定に使用できる学習データが不足しています（互換データ ${compatible.length}件）。`
+    );
+  }
+
+  const labels = new Set(compatible.map(d=>d.label));
+  if(labels.size < 2){
+    throw new Error("正常果と空洞果の両方のBM学習データが必要です。");
+  }
+
+  const scaling = computeScaling(compatible);
+  const neighbors = compatible
+    .map(item=>({
+      ...item,
+      distance:distanceStandardized(vector,item.vector,scaling)
+    }))
+    .filter(item=>Number.isFinite(item.distance))
+    .sort((a,b)=>a.distance-b.distance)
+    .slice(0,Math.min(K_NEIGHBORS,compatible.length));
+
+  if(neighbors.length === 0){
+    throw new Error("学習データとの距離を計算できませんでした。");
+  }
+
+  let hollowWeight = 0;
+  let normalWeight = 0;
+
+  for(const n of neighbors){
+    const w = 1/(n.distance+1e-6);
+    if(n.label === "Hollow") hollowWeight += w;
+    else normalWeight += w;
+  }
+
+  const totalWeight = hollowWeight+normalWeight;
+  if(!Number.isFinite(totalWeight) || totalWeight<=0){
+    throw new Error("k-NNの投票値を計算できませんでした。");
+  }
+
+  const pHollow = hollowWeight/totalWeight;
+  return {
+    pHollow,
+    label:pHollow>=0.5 ? "空洞果" : "正常果",
+    neighbors,
+    compatibleCount:compatible.length
+  };
+}
+
+// ============================================================
+// 表示
+// ============================================================
+function drawSpectrum(spectrum){
+  const {frequencies,normalized} = spectrum;
+  const width = canvas.width;
+  const height = canvas.height;
+
+  ctx.clearRect(0,0,width,height);
+  ctx.fillStyle="#fff";
+  ctx.fillRect(0,0,width,height);
+
+  ctx.strokeStyle="#d7e0dc";
+  ctx.lineWidth=1;
+  ctx.font="12px sans-serif";
+  ctx.fillStyle="#64748b";
+
+  for(let hz=0;hz<=1000;hz+=100){
+    const x=hz/1000*width;
+    ctx.beginPath();
+    ctx.moveTo(x,0);
+    ctx.lineTo(x,height);
+    ctx.stroke();
+    ctx.fillText(`${hz}`,x+3,height-6);
+  }
+
+  for(let p=0;p<=1;p+=.25){
+    const y=height-p*height;
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(width,y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle="#1565c0";
+  ctx.lineWidth=2;
+  ctx.beginPath();
+
+  let started=false;
+  for(let i=0;i<frequencies.length;i++){
+    if(frequencies[i]>1000) break;
+    const x=frequencies[i]/1000*width;
+    const y=height-normalized[i]*(height-18);
+    if(!started){
+      ctx.moveTo(x,y);
+      started=true;
+    }else{
+      ctx.lineTo(x,y);
+    }
+  }
+  ctx.stroke();
+}
+
+function showFeatureSummary(summary){
+  const bmMap = summary.bmMap || {};
+  const rows = [];
+
+  for(let low=0;low<=900;low+=BM_STEP_HZ){
+    const high = low + BM_WIDTH_HZ;
+    const key = `BM_${low}_${high}`;
+    const value = Number(bmMap[key] ?? 0);
+
+    rows.push(
+      `<tr><td>${low}–${high} Hz</td><td>${value.toFixed(4)}</td></tr>`
+    );
+  }
+
+  featureTable.innerHTML = rows.join("");
+}
+
+function setBusy(busy){
+  registerNormalBtn.disabled=busy;
+  registerHollowBtn.disabled=busy;
+  classifyBtn.disabled=busy;
+  stopBtn.disabled=!busy;
+  if(!busy) progressBar.style.width="0%";
+}
+
+// ============================================================
+// 登録・判定
+// ============================================================
+async function registerSample(label){
+  try{
+    setBusy(true);
+    probabilityEl.textContent="--%";
+    judgeEl.textContent="登録中";
+
+    const spectrum=await captureThreeTaps();
+    const features=extractFeatures(spectrum);
+    const id=sampleIdEl.value.trim() || `${label}-${Date.now()}`;
+
+    const measurementId = `TRAIN-${Date.now()}`;
+
+    trainingData.push({
+      id,
+      label,
+      vector:features.vector,
+      summary:features.summary,
+      spectrum:{
+        frequencies:Array.from(spectrum.frequencies)
+          .filter(f=>f<=MAX_HZ)
+          .map(f=>Number(f.toFixed(6))),
+        normalized:Array.from(spectrum.normalized)
+          .slice(0, Array.from(spectrum.frequencies).findIndex(f=>f>MAX_HZ) === -1
+            ? spectrum.normalized.length
+            : Array.from(spectrum.frequencies).findIndex(f=>f>MAX_HZ))
+          .map(v=>Number(v.toFixed(8)))
+      },
+      measurementId,
+      featureVersion:FEATURE_VERSION,
+      createdAt:new Date().toISOString()
+    });
+
+    addMeasurementRecord(
+      makeSpectrumRecord(spectrum,{
+        measurementId,
+        sampleId:id,
+        purpose:"Training",
+        label,
+        bmMap:features.summary.bmMap
+      })
+    );
+
+    saveTrainingData();
+    drawSpectrum(spectrum);
+    showFeatureSummary(features.summary);
+
+    const peaks = spectrum.diagnostics.map(d=>d.peakValue.toFixed(3)).join(", ");
+    diagnosticInfoEl.textContent=`登録時の3回最大振幅：${peaks}`;
+    statusEl.textContent=`${label==="Normal"?"正常果":"空洞果"}として登録しました：${id}`;
+    judgeEl.textContent="登録完了";
+    judgeEl.style.color=label==="Normal"?"#2563eb":"#dc2626";
+  }catch(error){
+    statusEl.textContent=`エラー：${error.message}`;
+    judgeEl.textContent="登録失敗";
+    judgeEl.style.color="var(--red)";
+    console.error(error);
+  }finally{
+    capturing=false;
+    setBusy(false);
+  }
+}
+
+async function classifySample(){
+  try{
+    const normal=trainingData.filter(d=>d.label==="Normal").length;
+    const hollow=trainingData.filter(d=>d.label==="Hollow").length;
+
+    if(normal<1 || hollow<1){
+      throw new Error("正常果と空洞果をそれぞれ1件以上登録してください。");
+    }
+
+    setBusy(true);
+    probabilityEl.textContent="--%";
+    judgeEl.textContent="測定中";
+
+    const spectrum=await captureThreeTaps();
+    const features=extractFeatures(spectrum);
+    const result=classifyKNN(features.vector);
+
+    const measurementId = `TEST-${Date.now()}`;
+    addMeasurementRecord(
+      makeSpectrumRecord(spectrum,{
+        measurementId,
+        sampleId:sampleIdEl.value.trim(),
+        purpose:"Prediction",
+        predictedLabel:result.label,
+        hollowProbability:result.pHollow,
+        bmMap:features.summary.bmMap
+      })
+    );
+
+    drawSpectrum(spectrum);
+    showFeatureSummary(features.summary);
+
+    probabilityEl.textContent=`${(result.pHollow*100).toFixed(1)}%`;
+    judgeEl.textContent=result.label;
+    judgeEl.style.color=result.label==="空洞果"?"var(--red)":"var(--green)";
+
+    const detail=result.neighbors.map(n=>{
+      const label=n.label==="Hollow"?"空洞":"正常";
+      return `${n.id}（${label}・距離${n.distance.toFixed(2)}）`;
+    }).join("<br>");
+
+    neighborInfoEl.innerHTML=`近い学習データ<br>${detail}`;
+    const peaks = spectrum.diagnostics.map(d=>d.peakValue.toFixed(3)).join(", ");
+    diagnosticInfoEl.textContent =
+      `BM学習データ ${result.compatibleCount}件／3回の最大振幅 ${peaks}`;
+    statusEl.textContent="3回打音による判定が完了しました。";
+  }catch(error){
+    statusEl.textContent=`エラー：${error.message}`;
+    judgeEl.textContent="判定失敗";
+    judgeEl.style.color="var(--red)";
+    probabilityEl.textContent="--%";
+    neighborInfoEl.textContent=error.message;
+    diagnosticInfoEl.textContent="ブラウザの開発者ツール（F12）のConsoleにも詳細を出力しました。";
+    console.error(error);
+  }finally{
+    capturing=false;
+    setBusy(false);
+  }
+}
+
+// ============================================================
+// CSV保存
+// ============================================================
+function csvEscape(value){
+  const text = value == null ? "" : String(value);
+  return `"${text.replaceAll('"','""')}"`;
+}
+
+function downloadCsv(filename, rows){
+  const bom = "\uFEFF";
+  const csv = rows
+    .map(row=>row.map(csvEscape).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([bom+csv],{
+    type:"text/csv;charset=utf-8"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportSpectrumCsv(){
+  if(measurementData.length===0){
+    throw new Error("保存された平均スペクトルがありません。");
+  }
+
+  const valid = measurementData.filter(item =>
+    Array.isArray(item.frequencies) &&
+    Array.isArray(item.normalizedSpectrum) &&
+    item.frequencies.length === item.normalizedSpectrum.length
+  );
+
+  if(valid.length===0){
+    throw new Error("CSV出力できるスペクトルデータがありません。");
+  }
+
+  const maxLength = Math.max(...valid.map(item=>item.frequencies.length));
+  const rows = [];
+
+  const header1 = ["Frequency_Hz"];
+  const header2 = ["Purpose"];
+  const header3 = ["Sample_ID"];
+  const header4 = ["Label_or_Prediction"];
+  const header5 = ["Hollow_Probability_percent"];
+  const header6 = ["Measured_At"];
+
+  for(const item of valid){
+    header1.push(item.measurementId);
+    header2.push(item.purpose);
+    header3.push(item.sampleId);
+    header4.push(item.label || item.predictedLabel);
+    header5.push(
+      item.hollowProbability==null
+        ? ""
+        : (item.hollowProbability*100).toFixed(3)
+    );
+    header6.push(item.createdAt);
+  }
+
+  rows.push(header1,header2,header3,header4,header5,header6);
+
+  for(let i=0;i<maxLength;i++){
+    const frequency =
+      valid.find(item=>item.frequencies[i]!=null)?.frequencies[i] ?? "";
+
+    const row = [frequency];
+    for(const item of valid){
+      row.push(item.normalizedSpectrum[i] ?? "");
+    }
+    rows.push(row);
+  }
+
+  downloadCsv(
+    `watermelon_average_spectra_${new Date().toISOString().slice(0,10)}.csv`,
+    rows
+  );
+}
+
+function exportMeasurementCsv(){
+  if(measurementData.length===0){
+    throw new Error("保存された測定データがありません。");
+  }
+
+  const bmKeys = [];
+  for(let low=0;low<=900;low+=BM_STEP_HZ){
+    bmKeys.push(`BM_${low}_${low+BM_WIDTH_HZ}`);
+  }
+
+  const rows = [[
+    "Measurement_ID",
+    "Purpose",
+    "Sample_ID",
+    "True_Label",
+    "Predicted_Label",
+    "Hollow_Probability_percent",
+    "Measured_At",
+    ...bmKeys
+  ]];
+
+  for(const item of measurementData){
+    rows.push([
+      item.measurementId,
+      item.purpose,
+      item.sampleId,
+      item.label,
+      item.predictedLabel,
+      item.hollowProbability==null
+        ? ""
+        : (item.hollowProbability*100).toFixed(3),
+      item.createdAt,
+      ...bmKeys.map(key=>item.bmMap?.[key] ?? "")
+    ]);
+  }
+
+  downloadCsv(
+    `watermelon_measurements_BM_${new Date().toISOString().slice(0,10)}.csv`,
+    rows
+  );
+}
+
+// ============================================================
+// データ管理
+// ============================================================
+function exportTraining(){
+  const blob=new Blob([JSON.stringify({
+    version:2,
+    featureType:"BM_19",
+    exportedAt:new Date().toISOString(),
+    trainingData,
+    measurementData
+  },null,2)],{type:"application/json"});
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`watermelon_bm_training_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importTraining(file){
+  const text=await file.text();
+  const parsed=JSON.parse(text);
+  const data = Array.isArray(parsed)
+    ? parsed
+    : (parsed.trainingData || parsed.data);
+
+  if(!Array.isArray(data)){
+    throw new Error("学習データ形式が正しくありません。");
+  }
+
+  if(!data.every(d=>
+    Array.isArray(d.vector) &&
+    d.vector.length===19 &&
+    ["Normal","Hollow"].includes(d.label)
+  )){
+    throw new Error("必要なBM特徴量またはラベルがありません。");
+  }
+
+  trainingData=data;
+
+  if(Array.isArray(parsed.measurementData)){
+    measurementData=parsed.measurementData;
+    saveMeasurementData();
+  }
+
+  saveTrainingData();
+  statusEl.textContent=
+    `${data.length}件の学習データと${measurementData.length}件の測定データを読み込みました。`;
+}
+
+// ============================================================
+// イベント
+// ============================================================
+registerNormalBtn.addEventListener("click",()=>registerSample("Normal"));
+registerHollowBtn.addEventListener("click",()=>registerSample("Hollow"));
+classifyBtn.addEventListener("click",classifySample);
+stopBtn.addEventListener("click",closeAudio);
+
+exportBtn.addEventListener("click",exportTraining);
+importBtn.addEventListener("click",()=>importFile.click());
+
+importFile.addEventListener("change",async()=>{
+  try{
+    if(importFile.files[0]) await importTraining(importFile.files[0]);
+  }catch(error){
+    statusEl.textContent=`エラー：${error.message}`;
+  }finally{
+    importFile.value="";
+  }
+});
+
+undoLastTrainingBtn.addEventListener("click",undoLastTraining);
+
+exportSpectrumBtn.addEventListener("click",()=>{
+  try{
+    exportSpectrumCsv();
+    statusEl.textContent="平均スペクトルCSVを保存しました。";
+  }catch(error){
+    statusEl.textContent=`エラー：${error.message}`;
+  }
+});
+
+exportMeasurementBtn.addEventListener("click",()=>{
+  try{
+    exportMeasurementCsv();
+    statusEl.textContent="測定一覧・BM値CSVを保存しました。";
+  }catch(error){
+    statusEl.textContent=`エラー：${error.message}`;
+  }
+});
+
+clearMeasurementBtn.addEventListener("click",()=>{
+  if(!confirm("保存された学習用・判定用の平均スペクトル履歴を削除しますか？")) return;
+  measurementData=[];
+  saveMeasurementData();
+  statusEl.textContent="保存された測定履歴を削除しました。";
+});
+
+clearBtn.addEventListener("click",()=>{
+  if(!confirm("学習データをすべて削除しますか？")) return;
+  trainingData=[];
+  saveTrainingData();
+  statusEl.textContent="学習データをすべて削除しました。";
+  probabilityEl.textContent="--%";
+  judgeEl.textContent="未判定";
+  neighborInfoEl.textContent="学習データを登録してください";
+  diagnosticInfoEl.textContent="";
+});
+
+window.addEventListener("beforeunload",()=>{
+  mediaStream?.getTracks().forEach(t=>t.stop());
+});
+</script>
+</body>
+</html>
